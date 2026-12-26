@@ -23,6 +23,11 @@ Built with Flutter and [`dart_agent_core`](https://pub.dev/packages/dart_agent_c
 | Secrets | API key lives in `flutter_secure_storage` (Android Keystore) — never in code, logs, tests, or commits |
 | Limits | Max agent steps per run, tool-output size caps, file-write caps |
 | Logging | On-device activity log with automatic redaction of tokens/auth headers |
+| Governance | Model-independent control plane: destructive-payload, loop-amplification, tool-chain (read→sink) and scope tripwires; per-run risk budget; fail-closed |
+| Provenance | File/web tool output is taint-tracked and fenced as `<<<UNTRUSTED_DATA …>>>`; injection patterns are scanned and logged; `http_post` on injection-tainted data is blocked outright |
+| Audit ledger | Append-only, hash-chained, tamper-evident log of governance/taint/approval events (`audit.log` in app docs); file-based kill switch survives restarts |
+| Memory guard | Long-term memory records are quarantined unless verified/trusted; promotion requires an explicit operator action |
+| Delegation | Child capabilities are always the intersection of parent ∩ requested — escalation is not representable |
 | Theme | Material 3, light + dark |
 
 ## Architecture
@@ -113,6 +118,34 @@ dart run tool/gateway_probe.dart --base http://127.0.0.1:11436/v1 \
 It exercises `GET /models`, an SSE streaming completion, and a tool-call
 round-trip. The key is read from the environment and never printed.
 
+## Ethics / governance layer
+
+Ported from the Python reference in [`ethics_reference/`](ethics_reference/)
+(`agent/ethics/{governance,hitl,provenance}.py` + red-team suites) into
+`lib/security/` (`governance.dart`, `provenance.dart`, `risk.dart`,
+`audit_ledger.dart`, `kill_switch.dart`, `memory_guard.dart`,
+`delegation.dart`, `param_safety.dart`), wired into every tool call in
+`lib/tools/tool_registry.dart`:
+
+- **Governance:** every tool call is admitted by `RuntimeGovernance`
+  (destructive-payload / loop-amplification / tool-chain / scope
+  tripwires + a per-run risk budget). Tool-chain hits (data-access →
+  sink) escalate to the approval dialog with the containment level
+  shown; destructive payloads, loops and budget exhaustion hard-block.
+  Any governance error fails closed.
+- **Provenance:** `read_file`/`fetch_url` output is wrapped as untrusted
+  `Content`, fenced for the model, and its taint merged into the run.
+  Injection patterns are scanned, logged to the security log + audit
+  ledger. `http_post` carrying injection-tainted flow is blocked
+  outright; merely-untrusted flow declassifies only via explicit human
+  approval (the dialog shows risk, provenance and containment).
+- **Audit + kill switch:** governance/taint/approval events append to a
+  hash-chained ledger (`audit.log`); the file-based kill switch
+  (`AGENT_KILL`) refuses all tools until reset and survives restarts.
+- **Memory guard / delegation / param safety:** quarantined-by-default
+  long-term memory, intersection-only capability delegation, and
+  shell/path/SQL validators for future tools.
+
 ## Security model (short version)
 
 - **Model output, file contents and web pages are untrusted data.** The
@@ -140,8 +173,9 @@ round-trip. The key is read from the environment and never printed.
 
 ```bash
 flutter analyze   # zero issues
-flutter test      # 54 tests: traversal, symlink, SSRF, redirects,
-                  # prompt-injection, denied approvals, caps, redaction
+flutter test      # 80+ tests: traversal, symlink, SSRF, redirects,
+                  # prompt-injection, denied approvals, caps, redaction,
+                  # governance tripwires, provenance, audit chain, delegation
 ```
 
 CI runs exactly these two commands before every release build.

@@ -15,6 +15,9 @@ import '../core/log_store.dart';
 import '../core/session_store.dart';
 import '../core/settings.dart';
 import '../chat/chat_models.dart';
+import '../security/audit_ledger.dart';
+import '../security/governance.dart';
+import '../security/kill_switch.dart';
 import '../security/limits.dart';
 import '../security/url_guard.dart';
 import '../security/workspace.dart';
@@ -93,6 +96,29 @@ class ChatController extends ChangeNotifier {
 
   // ---------------- agent construction ----------------
 
+  /// Hash-chained audit ledger + kill switch (device-local, in docs dir).
+  AuditLedger? _auditLedger;
+  KillSwitch? _killSwitch;
+
+  AuditLedger get auditLedger =>
+      _auditLedger ??= AuditLedger('${docsDir.path}/audit.log');
+  KillSwitch get killSwitch =>
+      _killSwitch ??= KillSwitch('${docsDir.path}/AGENT_KILL');
+
+  /// Trips the kill switch: every tool call is refused until reset.
+  /// (Fail-closed, checked before each run and inside governance.)
+  void tripKillSwitch([String reason = 'operator']) {
+    killSwitch.trip(reason);
+    log.security('kill switch tripped: $reason');
+  }
+
+  void resetKillSwitch() {
+    killSwitch.reset();
+    log.security('kill switch reset');
+  }
+
+  bool get killSwitchTripped => killSwitch.tripped();
+
   StatefulAgent _buildAgent() {
     final workspace = Workspace.open('${docsDir.path}/workspace');
     final guard = UrlGuard(allowedDomains: settings.allowedDomains);
@@ -102,6 +128,11 @@ class ChatController extends ChangeNotifier {
       guard: guard,
       gate: gate,
       limits: const Limits(),
+      governance: RuntimeGovernance(
+          audit: (rec) => auditLedger.append(rec)),
+      audit: (rec) => auditLedger.append(rec),
+      onSecurityLog: log.security,
+      killSwitch: killSwitch,
     );
 
     return StatefulAgent(

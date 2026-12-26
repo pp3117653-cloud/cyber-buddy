@@ -68,7 +68,7 @@
     </div>
     <div class="stats">
       <div class="stat"><b>7</b><span>sandboxed tools</span></div>
-      <div class="stat"><b>54</b><span>automated tests</span></div>
+      <div class="stat"><b>80+</b><span>automated tests</span></div>
       <div class="stat"><b>0</b><span>telemetry / cloud backup</span></div>
       <div class="stat"><b>100%</b><span>on-device chats &amp; files</span></div>
     </div>
@@ -86,6 +86,10 @@
       <div class="card"><div class="icon">🎛️</div><h3>Hard limits</h3><p>Max agent steps per run, tool-output size caps and file-write caps enforced in code.</p></div>
       <div class="card"><div class="icon">📜</div><h3>Redacting activity log</h3><p>On-device log with automatic redaction of tokens and auth headers.</p></div>
       <div class="card"><div class="icon">🎨</div><h3>Material 3</h3><p>Light + dark themes, built with Flutter.</p></div>
+      <div class="card"><div class="icon">🛰️</div><h3>Governance tripwires</h3><p>Every tool call is admitted by a model-independent control plane: destructive-payload, loop-amplification, tool-chain (read→send) and scope checks, plus a per-run risk budget — fail-closed.</p></div>
+      <div class="card"><div class="icon">🏷️</div><h3>Provenance &amp; taint fencing</h3><p>File and web content is taint-tracked and fenced as <code>UNTRUSTED_DATA</code> for the model. Injection patterns are scanned; sending injection-tainted data over the network is blocked outright.</p></div>
+      <div class="card"><div class="icon">⛓️</div><h3>Audit ledger &amp; kill switch</h3><p>Governance, taint and approval events append to a hash-chained, tamper-evident ledger. A file-based kill switch disables all tools until reset — and survives restarts.</p></div>
+      <div class="card"><div class="icon">🧠</div><h3>Memory guard &amp; delegation</h3><p>Long-term memory is quarantined by default (operator promotion only), and child-agent capabilities can never exceed the parent's — intersection only, no escalation.</p></div>
     </div>
   </section>
 
@@ -129,7 +133,7 @@
   <section>
     <h2>Develop &amp; test</h2><p class="sub">CI runs exactly these two commands before every release build.</p>
     <pre><code>flutter analyze   # zero issues
-flutter test      # 54 tests: traversal, symlink, SSRF, redirects,
+flutter test      # 80+ tests: traversal, symlink, SSRF, redirects, governance,
                   # prompt-injection, denied approvals, caps, redaction
 
 flutter pub get

@@ -2,6 +2,18 @@ import 'dart:async';
 
 /// What the UI must show and ask the user to approve.
 class ApprovalRequest {
+  /// Risk rating of the requested tool (see security/risk.dart).
+  /// Shown in the dialog; high/critical always require the human.
+  final String risk;
+
+  /// Provenance of the data that parameterized this call, when known
+  /// (e.g. 'tainted: web:example.com, injection:...'). Empty for
+  /// purely user-directed calls.
+  final String taintSummary;
+
+  /// Governance containment level that escalated this call, if any.
+  final String containment;
+
   /// Tool asking for approval: write_file / delete_file / http_post.
   final String tool;
 
@@ -15,6 +27,9 @@ class ApprovalRequest {
     required this.tool,
     required this.args,
     required this.summaryLines,
+    this.risk = 'high',
+    this.taintSummary = '',
+    this.containment = '',
   });
 }
 

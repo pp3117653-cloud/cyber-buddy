@@ -53,6 +53,20 @@ class ApprovalDialog extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
+            if (request.risk.isNotEmpty)
+              Text('Risk: ${request.risk}',
+                  style: Theme.of(context).textTheme.bodySmall),
+            if (request.taintSummary.isNotEmpty)
+              Text('Data provenance: ${request.taintSummary}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.error,
+                      )),
+            if (request.containment.isNotEmpty)
+              Text('Governance: ${request.containment}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.error,
+                      )),
+            const SizedBox(height: 8),
             Text(
               'You can inspect the full JSON in the chat transcript.',
               style: Theme.of(context).textTheme.bodySmall,
