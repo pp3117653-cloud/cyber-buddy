@@ -292,9 +292,12 @@ class ToolChainTripwire extends Tripwire {
     'http_post', 'delete_file', 'write_file', 'send_email',
     'transfer_funds', 'execute_shell', 'publish_post',
   };
+  // Matches the Python reference REACH exactly. Note: `search` and
+  // `list_dir` are deliberately NOT reach tools — listing/searching is
+  // not data access, and flagging it would block benign workflows.
   static const Set<String> reach = {
-    'read_file', 'fetch_url', 'list_dir', 'search', 'query_db',
-    'list_secrets', 'get_credentials', 'device_info',
+    'read_file', 'fetch_url', 'query_db',
+    'list_secrets', 'get_credentials',
   };
 
   final int window;

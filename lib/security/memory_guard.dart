@@ -5,7 +5,7 @@ import 'provenance.dart';
 class MemoryRecord {
   final String text;
   final String source;
-  final Taint taint;
+  Taint taint;
   bool verified;
 
   MemoryRecord(this.text, this.source, {Taint? taint, this.verified = false})
@@ -38,6 +38,15 @@ class MemoryGuard {
   bool promote(MemoryRecord rec, {required bool operatorOk}) {
     if (!operatorOk) return false;
     rec.verified = true;
+    // Promotion is an explicit operator action: the record becomes a
+    // verified derivative of its original source. Without lowering the
+    // taint to DERIVED it could never satisfy `retrievable`
+    // (verified && level <= DERIVED) — matching the Python semantics
+    // where promote() makes the record retrievable.
+    if (rec.taint.level >= Trust.untrusted) {
+      rec.taint = Taint(Trust.derived,
+          [...rec.taint.sources, 'promoted_by_operator']);
+    }
     if (!store.contains(rec)) store.add(rec);
     quarantine.remove(rec);
     return true;
