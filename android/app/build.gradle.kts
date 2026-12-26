@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -32,7 +34,7 @@ android {
 
     signingConfigs {
         if (hasReleaseKeystore) {
-            val keystoreProps = java.util.Properties().apply {
+            val keystoreProps = Properties().apply {
                 load(keystorePropertiesFile.inputStream())
             }
             create("release") {
