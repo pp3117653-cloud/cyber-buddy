@@ -1,0 +1,51 @@
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+**/Generated_plugin_registrant.dart
+**/generated_plugin_registrant.dart
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# Android
+android/.gradle/
+android/local.properties
+android/key.properties
+**/*.jks
+**/*.keystore
+android/app/.cxx/
+
+# iOS (not targeted but keep ignored for safety)
+ios/Podfile.lock
+ios/.symlinks/
+ios/Flutter/
+
+# Secrets & env — NEVER commit
+.env
+*.env
+secrets/
+keystore/
+keystores/
+*.pem
+*.p12
+*.mobileprovision
+*key.properties*
+**/secrets.txt
+**/*keystore*.txt
+**/*-secrets.txt
+
+# Logs & local state
+*.log
+.DS_Store
+
+# Coverage
+coverage/

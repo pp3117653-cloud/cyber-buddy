@@ -1,0 +1,93 @@
+name: build-apk
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Least-privilege: we only upload artifacts.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ---- pinned toolchain ----
+      - name: Set up Java (pinned)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17.0.13"
+
+      - name: Set up Flutter (pinned)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.4"
+          channel: stable
+          cache: true
+
+      - name: Show toolchain versions
+        run: |
+          java -version
+          flutter --version
+
+      # ---- restore release signing from secrets (never in the repo) ----
+      - name: Restore release keystore
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -z "$ANDROID_KEYSTORE" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] \
+             || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::warning::Signing secrets missing — building with debug signing."
+            exit 0
+          fi
+          KEYSTORE_B64="${ANDROID_KEYSTORE// /}"
+          KEYSTORE_B64="${KEYSTORE_B64//\\n/}"
+          echo "$KEYSTORE_B64" | base64 -d > "$HOME/cyber-buddy-release.jks"
+          cat > android/key.properties <<EOF
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=$HOME/cyber-buddy-release.jks
+          EOF
+
+      # ---- static checks + tests (never skipped, never disabled) ----
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      # ---- release APK ----
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Checksums
+        id: sums
+        run: |
+          cd build/app/outputs/flutter-apk
+          sha256sum app-release.apk | tee SHA256SUMS.txt
+          echo "APK_SHA256=$(cut -d' ' -f1 SHA256SUMS.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyberbuddy-apk
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30

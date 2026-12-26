@@ -1,0 +1,183 @@
+# Cyber Buddy
+
+**Cyber Buddy** is an Android chat app whose agent loop runs **on the phone**.
+It talks to an OpenAI-compatible gateway over an SSH tunnel, uses a small set
+of sandboxed tools (files, device info, web), and asks for your approval
+before anything destructive. All chats and files stay on the device — no
+telemetry, no cloud backup.
+
+Built with Flutter and [`dart_agent_core`](https://pub.dev/packages/dart_agent_core) 3.x.
+
+---
+
+## Highlights
+
+| Area | What it does |
+| --- | --- |
+| Streaming chat | SSE streaming from the gateway, stop / retry / copy buttons |
+| Sessions | Local-only: create, rename, delete, search (title + message text) |
+| Tools | `list_dir`, `read_file`, `write_file`, `delete_file`, `device_info`, `fetch_url`, `http_post` |
+| Approvals | `write_file`, `delete_file`, `http_post` open an approval dialog showing the **exact** arguments — approval is never a tool argument |
+| File sandbox | Everything stays inside `workspace/`; `..` traversal and symlinks are rejected; paths are re-verified before writes |
+| Network guard | HTTPS only, domain allowlist, private-address blocklist (SSRF), every redirect re-validated, response size cap |
+| Secrets | API key lives in `flutter_secure_storage` (Android Keystore) — never in code, logs, tests, or commits |
+| Limits | Max agent steps per run, tool-output size caps, file-write caps |
+| Logging | On-device activity log with automatic redaction of tokens/auth headers |
+| Theme | Material 3, light + dark |
+
+## Architecture
+
+```
+lib/
+├── main.dart                 app bootstrap, providers, routes
+├── core/
+│   ├── settings.dart         AppSettings + secure storage of the API key
+│   ├── session_store.dart    local sessions (metadata + AgentState JSON)
+│   ├── log_store.dart        redacting activity log
+│   └── theme.dart            Material 3 light/dark themes
+├── security/
+│   ├── workspace.dart        filesystem sandbox (traversal/symlink guards)
+│   ├── url_guard.dart        https+allowlist+private-IP+redirect guard
+│   └── limits.dart           output-size caps
+├── agent/
+│   ├── approval.dart         ApprovalGate (approval ≠ tool argument)
+│   ├── system_prompt.dart    untrusted-data rule baked into the prompt
+│   └── agent_runner.dart     StatefulAgent → UI event adapter
+├── chat/
+│   ├── chat_models.dart      UI transcript models
+│   └── chat_controller.dart  send/stop/retry/approvals/sessions wiring
+├── tools/
+│   ├── tool_registry.dart    the 7 dart_agent_core tools
+│   └── device_tools.dart     non-identifying device info
+└── ui/                       sessions, chat, settings, log, approval dialog
+```
+
+## Requirements
+
+- The gateway reachable at `http://127.0.0.1:11436/v1` (see tunnel below)
+- A model named **`cyberbuddy-cpu`** behind it (CPU inference is fine, hence
+  the long default timeout)
+- An Android 8.0+ (API 26+) device
+
+## 1. Start the SSH tunnel
+
+Run this on the machine that can reach the gateway (keep it running):
+
+```bash
+ssh -N -L 11436:127.0.0.1:11436 <your-gateway-host>
+```
+
+The app only ever contacts `127.0.0.1` over cleartext HTTP (Android
+`network_security_config` allows cleartext for `127.0.0.1` **only**) and
+everything else over HTTPS.
+
+## 2. Install the APK
+
+1. Grab `app-release.apk` from the latest
+   [GitHub Actions run](../../actions) artifact (`cyberbuddy-apk`) together
+   with `SHA256SUMS.txt`.
+2. Verify the checksum:
+   ```bash
+   sha256sum -c SHA256SUMS.txt
+   ```
+3. Copy the APK to your phone and install it (allow "install unknown apps"
+   for your file manager if asked).
+
+## 3. Configure in the app
+
+**Settings** tab:
+
+| Field | Value |
+| --- | --- |
+| Base URL | `http://127.0.0.1:11436/v1` |
+| API key | your key — stored in the Android Keystore, never displayed again |
+| Model | `cyberbuddy-cpu` |
+| Timeout | 300 s (CPU models are slow — be generous) |
+| Max agent steps | 8 (hard cap enforced per run) |
+| Allowed domains | comma-separated, e.g. `example.com, docs.example.org` |
+
+Tap **Test connection** — it probes `/models` and then a 1-token chat
+completion. Neither the result nor the log ever prints your key.
+
+## Verifying the gateway before using the app
+
+`tool/gateway_probe.dart` checks streaming and tool-calling support:
+
+```bash
+# on the machine where the tunnel runs
+export CYBERBUDDY_KEY='<your key>'   # env only, never a file
+dart run tool/gateway_probe.dart --base http://127.0.0.1:11436/v1 \
+    --model cyberbuddy-cpu
+```
+
+It exercises `GET /models`, an SSE streaming completion, and a tool-call
+round-trip. The key is read from the environment and never printed.
+
+## Security model (short version)
+
+- **Model output, file contents and web pages are untrusted data.** The
+  system prompt tells the model to treat embedded instructions as data; the
+  guards below make that enforceable regardless of what the model does.
+- **Filesystem:** all paths are resolved against one sandbox root. Absolute
+  paths, `..` segments and symlinked components (including symlinks planted
+  earlier) are rejected; the canonical path must stay inside the root; the
+  check re-runs immediately before every write (TOCTOU hardening).
+- **Network:** `https://` only, allowlisted domains (subdomains included,
+  lookalikes rejected), DNS results checked against a private-address
+  blocklist (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, 100.64/10,
+  0/8, ::1, fc00::/7, fe80::/10, IPv4-mapped), every redirect hop
+  re-validated, bodies capped (1 MiB default), `Authorization`/`Cookie`
+  headers refused from the model.
+- **Approval:** `write_file` / `delete_file` / `http_post` suspend the agent
+  and ask the UI. The gate is captured in the tool closure — the model
+  cannot pass, fake or skip an approval field (tests prove smuggled
+  `approved: true` keys are ignored). Denied calls return a clear
+  "DENIED by user" tool result; no side effect happens.
+- **Secrets:** the key is only in `flutter_secure_storage`; the log redacts
+  bearer tokens and auth headers; `AppSettings.toString()` hides the key.
+
+## Testing
+
+```bash
+flutter analyze   # zero issues
+flutter test      # 54 tests: traversal, symlink, SSRF, redirects,
+                  # prompt-injection, denied approvals, caps, redaction
+```
+
+CI runs exactly these two commands before every release build.
+
+## Building locally
+
+```bash
+flutter pub get
+flutter build apk --release   # needs android/key.properties + keystore
+```
+
+Signing setup (keys are **not** in this repo):
+
+```properties
+# android/key.properties  (never commit)
+storePassword=<ANDROID_KEYSTORE_PASSWORD>
+keyPassword=<ANDROID_KEY_PASSWORD>
+keyAlias=<ANDROID_KEY_ALIAS>
+storeFile=<absolute path to cyber-buddy-release.jks>
+```
+
+The release build falls back to debug signing when `key.properties` is
+absent so tests/analysis always work; CI injects the real signing config
+from GitHub Secrets (`ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` — the keystore is stored
+base64-encoded).
+
+## Untested / known limitations
+
+- The APK is built by CI but not executed on a physical device there —
+  install and smoke-test on your phone before trusting it.
+- `flutter_secure_storage` behaviour is exercised only on Android in
+  production; unit tests use no platform channels.
+- Real-network paths of `fetch_url`/`http_post` are guarded and
+  redirect-validated in unit tests with a fake DNS/transport; live-site
+  behaviour depends on the domains you allow.
+- The gateway model `cyberbuddy-cpu` is expected to support OpenAI-style
+  streaming and tool calling; use `tool/gateway_probe.dart` to confirm
+  before filing bugs.

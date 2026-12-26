@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cyber Buddy — Local-first Android Agent</title>
+<meta name="description" content="Cyber Buddy is a local-first Android chat app whose agent loop runs on the phone. Sandboxed tools, approval-gated actions, no telemetry.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+<style>
+  :root{--bg:#070b14;--panel:#0d1526;--panel2:#111c33;--line:#1e2b47;--text:#e8eefc;--muted:#9fb0d0;--accent:#38bdf8;--accent2:#818cf8;--green:#34d399;--radius:16px}
+  *{box-sizing:border-box} html{scroll-behavior:smooth}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:radial-gradient(1200px 600px at 20% -10%,#16294d 0%,transparent 60%),radial-gradient(1000px 500px at 90% 0%,#1e1b4b 0%,transparent 55%),var(--bg);color:var(--text);line-height:1.6}
+  a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+  header{position:sticky;top:0;backdrop-filter:blur(12px);background:rgba(7,11,20,.75);border-bottom:1px solid var(--line);z-index:10}
+  .nav{display:flex;align-items:center;justify-content:space-between;padding:14px 0}
+  .logo{display:flex;gap:10px;align-items:center;font-weight:800;font-size:1.05rem;color:var(--text)}
+  .logo:hover{text-decoration:none}
+  .badge{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#06121f;padding:4px 10px;border-radius:999px;font-size:.72rem;font-weight:800;letter-spacing:.04em}
+  .links{display:flex;gap:18px;font-size:.92rem}.links a{color:var(--muted)}.links a:hover{color:var(--text);text-decoration:none}
+  .hero{padding:84px 0 56px;text-align:center}
+  .hero h1{font-size:clamp(2.4rem,6vw,4.2rem);line-height:1.05;margin:16px 0 18px;letter-spacing:-.03em}
+  .grad{background:linear-gradient(90deg,var(--accent),var(--accent2),var(--green));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{max-width:760px;margin:0 auto;color:var(--muted);font-size:1.12rem}
+  .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:32px}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:999px;font-weight:700;border:1px solid var(--line)}
+  .btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#06121f;border:none}
+  .btn.ghost{background:var(--panel);color:var(--text)}
+  .btn:hover{text-decoration:none;transform:translateY(-1px)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:48px 0 8px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+  .stat b{font-size:1.6rem;display:block}.stat span{color:var(--muted);font-size:.9rem}
+  section{padding:56px 0}
+  h2{font-size:1.9rem;margin:0 0 10px;letter-spacing:-.02em} .sub{color:var(--muted);max-width:720px;margin-bottom:28px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:24px}
+  .card h3{margin:10px 0 8px;font-size:1.08rem}.card p{margin:0;color:var(--muted);font-size:.95rem}
+  .icon{font-size:1.5rem}
+  code{background:#0a1220;border:1px solid var(--line);padding:2px 7px;border-radius:8px;font-size:.88em;color:#bae6fd}
+  pre{background:#050a15;border:1px solid var(--line);border-radius:var(--radius);padding:20px;overflow:auto}
+  pre code{background:none;border:none;padding:0;color:#dbeafe}
+  .tools{display:flex;flex-wrap:wrap;gap:10px}
+  .tool{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 15px;font-family:ui-monospace,monospace;font-size:.9rem}
+  .tool em{color:var(--accent2);font-style:normal;font-size:.75rem;margin-left:6px}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+  .step-num{width:36px;height:36px;border-radius:50%;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#06121f;font-weight:800;display:grid;place-items:center;margin-bottom:12px}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  th,td{padding:13px 16px;text-align:left;border-bottom:1px solid var(--line);font-size:.95rem} th{background:var(--panel2)} td{color:var(--muted)} td:first-child{color:var(--text);font-weight:600}
+  footer{border-top:1px solid var(--line);padding:36px 0;color:var(--muted);font-size:.92rem}
+  .foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  @media(max-width:640px){.links{display:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap nav">
+  <a class="logo" href="#">🛡️ Cyber Buddy <span class="badge">LOCAL-FIRST</span></a>
+  <nav class="links"><a href="#features">Features</a><a href="#security">Security</a><a href="#setup">Setup</a><a href="https://github.com/pp3117653-cloud/cyber-buddy">GitHub</a><a href="https://github.com/pp3117653-cloud/cyber-buddy/actions">APK Builds</a></nav>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <span class="badge">ANDROID · FLUTTER · DART_AGENT_CORE 3.x</span>
+    <h1>Your agent runs<br><span class="grad">on your phone.</span></h1>
+    <p>Cyber Buddy is an Android chat app whose agent loop runs locally on-device. It talks to an OpenAI-compatible gateway over an SSH tunnel, uses a small set of sandboxed tools, and asks for your approval before anything destructive. All chats and files stay on the device — no telemetry, no cloud backup.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/pp3117653-cloud/cyber-buddy/actions">⬇ Get the APK (Actions)</a>
+      <a class="btn ghost" href="https://github.com/pp3117653-cloud/cyber-buddy">View Source on GitHub →</a>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>7</b><span>sandboxed tools</span></div>
+      <div class="stat"><b>54</b><span>automated tests</span></div>
+      <div class="stat"><b>0</b><span>telemetry / cloud backup</span></div>
+      <div class="stat"><b>100%</b><span>on-device chats &amp; files</span></div>
+    </div>
+  </div>
+
+  <section id="features">
+    <h2>Highlights</h2><p class="sub">Everything Cyber Buddy does — designed so the model can be helpful without ever being trusted.</p>
+    <div class="grid">
+      <div class="card"><div class="icon">💬</div><h3>Streaming chat</h3><p>SSE streaming from the gateway, with stop, retry and copy buttons.</p></div>
+      <div class="card"><div class="icon">🗂️</div><h3>Local sessions</h3><p>Create, rename, delete and search sessions (title + message text) — stored only on the device.</p></div>
+      <div class="card"><div class="icon">✅</div><h3>Approval-gated actions</h3><p><code>write_file</code>, <code>delete_file</code> and <code>http_post</code> open a dialog showing the <b>exact</b> arguments. Approval is never a tool argument the model can fake.</p></div>
+      <div class="card"><div class="icon">📁</div><h3>File sandbox</h3><p>Everything stays inside <code>workspace/</code>. Traversal (<code>..</code>) and symlinks are rejected and paths are re-verified before every write.</p></div>
+      <div class="card"><div class="icon">🌐</div><h3>Network guard</h3><p>HTTPS only, domain allowlist, private-address (SSRF) blocklist, every redirect re-validated, response size capped.</p></div>
+      <div class="card"><div class="icon">🔐</div><h3>Secrets in the Keystore</h3><p>Your API key lives in <code>flutter_secure_storage</code> (Android Keystore) — never in code, logs, tests or commits.</p></div>
+      <div class="card"><div class="icon">🎛️</div><h3>Hard limits</h3><p>Max agent steps per run, tool-output size caps and file-write caps enforced in code.</p></div>
+      <div class="card"><div class="icon">📜</div><h3>Redacting activity log</h3><p>On-device log with automatic redaction of tokens and auth headers.</p></div>
+      <div class="card"><div class="icon">🎨</div><h3>Material 3</h3><p>Light + dark themes, built with Flutter.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Tools</h2><p class="sub">Seven <code>dart_agent_core</code> tools. <em>approval required</em> = the run suspends and asks you first.</p>
+    <div class="tools">
+      <span class="tool">list_dir</span><span class="tool">read_file</span>
+      <span class="tool">write_file<em>approval</em></span><span class="tool">delete_file<em>approval</em></span>
+      <span class="tool">device_info</span><span class="tool">fetch_url</span><span class="tool">http_post<em>approval</em></span>
+    </div>
+  </section>
+
+  <section id="security">
+    <h2>Security model</h2><p class="sub">Model output, file contents and web pages are treated as untrusted data. The guards below make that enforceable regardless of what the model does.</p>
+    <div class="grid">
+      <div class="card"><h3>Filesystem</h3><p>All paths resolve against one sandbox root. Absolute paths, <code>..</code> segments and symlinked components are rejected; the canonical path must stay inside the root and is re-checked immediately before every write (TOCTOU hardening).</p></div>
+      <div class="card"><h3>Network</h3><p><code>https://</code> only, allowlisted domains (subdomains included, lookalikes rejected), DNS checked against a private-address blocklist (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, 100.64/10, 0/8, ::1, fc00::/7, fe80::/10…), every redirect hop re-validated, bodies capped at 1 MiB by default.</p></div>
+      <div class="card"><h3>Approval</h3><p>Destructive calls suspend the agent and ask the UI. The gate is captured in the tool closure — the model cannot pass, fake or skip an approval field (tests prove smuggled <code>approved: true</code> keys are ignored). Denied calls have no side effect.</p></div>
+    </div>
+  </section>
+
+  <section id="setup">
+    <h2>Get started</h2><p class="sub">Requirements: gateway at <code>http://127.0.0.1:11436/v1</code> with a model named <code>cyberbuddy-cpu</code>, and an Android 8.0+ (API 26+) device.</p>
+    <div class="steps">
+      <div class="card"><div class="step-num">1</div><h3>Start the SSH tunnel</h3><p>On the machine that can reach the gateway (keep it running):</p><pre><code>ssh -N -L 11436:127.0.0.1:11436 &lt;your-gateway-host&gt;</code></pre><p>The app only contacts <code>127.0.0.1</code> over cleartext HTTP; everything else is HTTPS.</p></div>
+      <div class="card"><div class="step-num">2</div><h3>Install the APK</h3><p>Download <code>app-release.apk</code> from the latest <a href="https://github.com/pp3117653-cloud/cyber-buddy/actions">GitHub Actions</a> artifact (<code>cyberbuddy-apk</code>) with <code>SHA256SUMS.txt</code>, verify, copy to your phone and install.</p><pre><code>sha256sum -c SHA256SUMS.txt</code></pre></div>
+      <div class="card"><div class="step-num">3</div><h3>Configure in-app</h3><p>Open <b>Settings</b>, enter your gateway details, then tap <b>Test connection</b>.</p></div>
+    </div>
+    <div style="height:18px"></div>
+    <table>
+      <tr><th>Field</th><th>Value</th></tr>
+      <tr><td>Base URL</td><td><code>http://127.0.0.1:11436/v1</code></td></tr>
+      <tr><td>API key</td><td>Your key — stored in the Android Keystore, never displayed again</td></tr>
+      <tr><td>Model</td><td><code>cyberbuddy-cpu</code></td></tr>
+      <tr><td>Timeout</td><td>300 s (CPU models are slow — be generous)</td></tr>
+      <tr><td>Max agent steps</td><td>8 (hard cap enforced per run)</td></tr>
+      <tr><td>Allowed domains</td><td>Comma-separated, e.g. <code>example.com, docs.example.org</code></td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Develop &amp; test</h2><p class="sub">CI runs exactly these two commands before every release build.</p>
+    <pre><code>flutter analyze   # zero issues
+flutter test      # 54 tests: traversal, symlink, SSRF, redirects,
+                  # prompt-injection, denied approvals, caps, redaction
+
+flutter pub get
+flutter build apk --release</code></pre>
+    <p style="color:var(--muted)">Verify your gateway first with <code>tool/gateway_probe.dart</code> — it exercises <code>GET /models</code>, an SSE streaming completion and a tool-call round-trip, reading the key from the environment only.</p>
+  </section>
+</main>
+
+<footer><div class="wrap foot">
+  <span>🛡️ Cyber Buddy — local-first, approval-gated, no telemetry.</span>
+  <span><a href="https://github.com/pp3117653-cloud/cyber-buddy">GitHub</a> · <a href="https://github.com/pp3117653-cloud/cyber-buddy/actions">Actions / APK</a> · Android 8.0+</span>
+</div></footer>
+</body>
+</html>
