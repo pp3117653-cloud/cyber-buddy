@@ -104,11 +104,20 @@ class SessionStore {
       _states[id] = fresh;
       return fresh;
     }
-    final map = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
-    final state = AgentState.fromJson(
-        map['agentState'] as Map<String, dynamic>);
-    _states[id] = state;
-    return state;
+    // A corrupt/truncated session file (or an AgentState schema change
+    // between app versions) must never crash the app: fall back to a
+    // fresh state so the chat still opens.
+    try {
+      final map = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
+      final state = AgentState.fromJson(
+          map['agentState'] as Map<String, dynamic>);
+      _states[id] = state;
+      return state;
+    } catch (_) {
+      final fresh = AgentState.empty();
+      _states[id] = fresh;
+      return fresh;
+    }
   }
 
   ChatSession? metadata(String id) {

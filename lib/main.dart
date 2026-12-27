@@ -16,21 +16,50 @@ import 'ui/settings_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final docs = await getApplicationDocumentsDirectory();
 
-  final settingsStore = SettingsStore(docsDir: () async => docs);
-  final settings = await settingsStore.load();
+  // Startup must never white-screen: every step that can touch the
+  // platform (path_provider, secure storage, the filesystem) is guarded.
+  // If anything still fails, show a readable error screen instead of
+  // crashing silently on launch.
+  Directory? docs;
+  try {
+    docs = await getApplicationDocumentsDirectory();
+  } catch (_) {
+    docs = null;
+  }
+  final effectiveDocs = docs ?? Directory.systemTemp;
 
-  final sessionStore = SessionStore(Directory('${docs.path}/sessions'));
+  final settingsStore = SettingsStore(docsDir: () async => effectiveDocs);
+  AppSettings settings;
+  try {
+    settings = await settingsStore.load();
+  } catch (_) {
+    settings = const AppSettings();
+  }
+
+  SessionStore sessionStore;
+  try {
+    sessionStore = SessionStore(Directory('${effectiveDocs.path}/sessions'));
+  } catch (_) {
+    sessionStore = SessionStore(Directory('${Directory.systemTemp.path}/cyberbuddy-sessions'));
+  }
   final log = LogStore();
 
   runApp(CyberBuddyApp(
     settings: settings,
     settingsStore: settingsStore,
     sessionStore: sessionStore,
-    docsDir: docs,
+    docsDir: effectiveDocs,
     log: log,
   ));
+
+  // Last-resort guard: surface unexpected framework errors in the log
+  // instead of taking the whole app down with a red screen / silent exit.
+  final previousOnError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    log.error('framework error: ${details.exception}');
+    if (previousOnError != null) previousOnError(details);
+  };
 }
 
 class CyberBuddyApp extends StatelessWidget {

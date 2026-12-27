@@ -60,9 +60,14 @@ class ChatController extends ChangeNotifier {
     stopIfRunning();
     session = s;
     messages.clear();
-    final state = sessionStore.loadState(s.id);
-    for (final m in state.history.messages) {
-      _hydrate(m);
+    try {
+      final state = sessionStore.loadState(s.id);
+      for (final m in state.history.messages) {
+        _hydrate(m);
+      }
+    } catch (e) {
+      // Corrupt history must not crash the chat screen.
+      log.error('could not load chat history: ${LogStore.redact(e.toString())}');
     }
     status = RunStatus.idle;
     lastError = null;

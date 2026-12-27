@@ -93,7 +93,16 @@ class SettingsStore {
         _docsDir = docsDir;
 
   Future<AppSettings> load() async {
-    final key = await _secure.read(key: _secureKey) ?? '';
+    // Secure storage can throw on some devices (Keystore issues, broken
+    // legacy encrypted prefs after reinstalls / signing changes). Startup
+    // must NEVER die because of that: fall back to an empty key and let
+    // the user re-enter it in Settings.
+    String key = '';
+    try {
+      key = await _secure.read(key: _secureKey) ?? '';
+    } catch (_) {
+      key = '';
+    }
     try {
       final file = await _jsonFile();
       if (!file.existsSync()) return AppSettings(apiKey: key);
@@ -107,13 +116,24 @@ class SettingsStore {
 
   Future<void> save(AppSettings s) async {
     if (s.apiKey.isNotEmpty) {
-      await _secure.write(key: _secureKey, value: s.apiKey);
+      try {
+        await _secure.write(key: _secureKey, value: s.apiKey);
+      } catch (_) {
+        // Never let a secure-storage failure block saving the other
+        // settings or crash the settings screen.
+      }
     }
     final file = await _jsonFile();
     await file.writeAsString(jsonEncode(s.toMap()));
   }
 
-  Future<String?> readApiKey() => _secure.read(key: _secureKey);
+  Future<String?> readApiKey() async {
+    try {
+      return await _secure.read(key: _secureKey);
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<File> _jsonFile() async {
     final dir = await _docsDir();
