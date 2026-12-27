@@ -35,10 +35,9 @@ Built with Flutter and [`dart_agent_core`](https://pub.dev/packages/dart_agent_c
 The project site is also a usable chat/agent interface — no install needed:
 
 - **Site:** https://pp3117653-cloud.github.io/cyber-buddy/
-- **Web agent:** https://pp3117653-cloud.github.io/cyber-buddy/app.html
-  (the landing page's "Open the Web Agent" button goes there; note Pages
-  deploys the `docs/` folder as the site root, so the agent is at `/app.html`,
-  not `/docs/app.html`)
+- **Web agent:** https://pp3117653-cloud.github.io/cyber-buddy/docs/app.html
+  (also reachable at `/app.html`, which redirects there; the landing page's
+  "Open the Web Agent" button goes straight to the agent)
 
 Bring your own gateway: in the web agent's **Connection** settings enter your
 own OpenAI-compatible **base URL**, **bearer token / API key**, and **model**,
