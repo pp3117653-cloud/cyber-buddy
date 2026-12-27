@@ -30,6 +30,39 @@ Built with Flutter and [`dart_agent_core`](https://pub.dev/packages/dart_agent_c
 | Delegation | Child capabilities are always the intersection of parent ∩ requested — escalation is not representable |
 | Theme | Material 3, light + dark |
 
+## Web agent (GitHub Pages site)
+
+The project site is also a usable chat/agent interface — no install needed:
+
+- **Site:** https://pp3117653-cloud.github.io/cyber-buddy/
+- **Web agent:** https://pp3117653-cloud.github.io/cyber-buddy/app.html
+  (the landing page's "Open the Web Agent" button goes there; note Pages
+  deploys the `docs/` folder as the site root, so the agent is at `/app.html`,
+  not `/docs/app.html`)
+
+Bring your own gateway: in the web agent's **Connection** settings enter your
+own OpenAI-compatible **base URL**, **bearer token / API key**, and **model**,
+then chat. With agent mode on, the model can call the same tools as the
+Android app (`list_dir`, `read_file`, `write_file`, `delete_file`,
+`device_info`, `fetch_url`, `http_post`) against a browser-local workspace,
+with the same governance tripwires, taint fencing, approval dialogs,
+hash-chained audit log, and kill switch.
+
+Browser-specific notes:
+
+- Your token is stored only in your browser's `localStorage` on this device
+  and is sent only to the base URL **you** configure. It is never sent to
+  Cyber Buddy / GitHub Pages. Don't use a shared/public browser for a
+  valuable key.
+- Your gateway must allow CORS from `https://pp3117653-cloud.github.io`
+  (including `Authorization` and streaming responses), otherwise the browser
+  will block the request. A `127.0.0.1` tunnel gateway works only if it
+  sends those CORS headers.
+- The browser cannot do Android-style DNS pre-resolution, so network tools
+  enforce HTTPS + your domain allowlist + private-address literal checks,
+  and re-validate every redirect. The workspace is browser storage, not
+  real disk files.
+
 ## Architecture
 
 ```
